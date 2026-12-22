@@ -115,7 +115,8 @@ public class Weapon : MonoBehaviour
         {
             weaponModel = Instantiate<GameObject>(def.weaponModelPrefab, transform);
             weaponModel.transform.localPosition = Vector3.zero;
-            weaponModel.transform.localScale = Vector3.one;
+            weaponModel.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            weaponModel.transform.localScale = Vector3.one * 0.012f;
         }
 
         // Tint collar if present

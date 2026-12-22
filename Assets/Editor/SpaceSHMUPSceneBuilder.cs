@@ -7,8 +7,8 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Builds the complete Space SHMUP (Chapters 31 & 32) scene, materials, textures, prefabs,
-/// physics layers/collision matrix, HUD, and build settings.
+/// Builds the complete Space SHMUP (Chapters 31 & 32) scene, URP-upgraded textbook materials,
+/// official 3D ship/weapon prefabs, physics layers/collision matrix, HUD, and build settings.
 /// </summary>
 public static class SpaceSHMUPSceneBuilder
 {
@@ -18,43 +18,55 @@ public static class SpaceSHMUPSceneBuilder
     private const int LAYER_PROJ_ENEMY = 11;
     private const int LAYER_POWERUP = 12;
 
+    private const string PB_ROOT = "Assets/Assets by Peter Burroughs";
+
     [MenuItem("Space SHMUP/Build Complete Project")]
     public static void BuildAll()
     {
         EnsureFolders();
         SetupLayersAndPhysics();
 
-        // Create textures & materials
-        Texture2D shieldTex = CreateShieldTexture("Assets/Textures/ShieldTex.png");
-        Texture2D starfieldTex = CreateStarfieldTexture("Assets/Textures/StarfieldTex.png");
+        // Remove duplicate starter scene if imported from starter kit
+        if (File.Exists("Assets/__Scene_0.unity"))
+        {
+            AssetDatabase.DeleteAsset("Assets/__Scene_0.unity");
+        }
 
-        Material matHero = CreateLitMaterial("Assets/Materials/Mat_Hero.mat", new Color(0.92f, 0.95f, 1.0f), 0.35f, 0.7f);
-        Material matHeroCockpit = CreateLitMaterial("Assets/Materials/Mat_HeroCockpit.mat", new Color(0.15f, 0.65f, 1.0f), 0.2f, 0.85f);
-        Material matHeroWing = CreateLitMaterial("Assets/Materials/Mat_HeroWing.mat", new Color(0.25f, 0.35f, 0.55f), 0.4f, 0.6f);
-        Material matShield = CreateTransparentUnlitMaterial("Assets/Materials/Mat_Shield.mat", new Color(0.2f, 0.7f, 1.0f, 0.38f), shieldTex);
+        // Upgrade all imported Peter Burroughs materials to URP Lit so nothing renders pink in Unity 6 URP
+        UpgradePeterBurroughsMaterialsToURP();
+
+        // Load official textbook textures (with procedural fallback if missing)
+        Texture2D shieldTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Materials/Shields.psd");
+        if (shieldTex == null) shieldTex = CreateShieldTexture("Assets/Textures/ShieldTex.png");
+
+        Texture2D starfieldTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Materials/Space.png");
+        if (starfieldTex == null) starfieldTex = CreateStarfieldTexture("Assets/Textures/StarfieldTex.png");
+
+        Texture2D powerUpTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Materials/PowerUp.psd");
+
+        // Create URP materials for Shield, Starfield, Projectile, PowerUp, Collar
+        Material matShield = CreateTransparentUnlitMaterial("Assets/Materials/Mat_Shield.mat", new Color(0.25f, 0.8f, 1.0f, 0.55f), shieldTex);
         matShield.SetTextureScale("_BaseMap", new Vector2(0.2f, 1f));
         EditorUtility.SetDirty(matShield);
 
         Material matStarfield = CreateUnlitMaterial("Assets/Materials/Mat_Starfield.mat", Color.white, starfieldTex);
         Material matProjHero = CreateUnlitMaterial("Assets/Materials/Mat_ProjectileHero.mat", new Color(1f, 0.95f, 0.3f), null);
-        Material matPowerUp = CreateTransparentUnlitMaterial("Assets/Materials/Mat_PowerUp.mat", new Color(0.3f, 1f, 0.4f, 0.85f), null);
+        Material matPowerUp = CreateTransparentUnlitMaterial("Assets/Materials/Mat_PowerUp.mat", new Color(0.3f, 1f, 0.4f, 0.9f), powerUpTex);
         Material matCollar = CreateLitMaterial("Assets/Materials/Mat_WeaponCollar.mat", Color.white, 0.2f, 0.6f);
 
-        Material matEnemy0 = CreateLitMaterial("Assets/Materials/Mat_Enemy0.mat", new Color(0.9f, 0.22f, 0.22f), 0.3f, 0.65f);
-        Material matEnemy1 = CreateLitMaterial("Assets/Materials/Mat_Enemy1.mat", new Color(0.2f, 0.85f, 0.35f), 0.3f, 0.65f);
-        Material matEnemy2 = CreateLitMaterial("Assets/Materials/Mat_Enemy2.mat", new Color(0.68f, 0.25f, 0.95f), 0.35f, 0.7f);
-        Material matEnemy3 = CreateLitMaterial("Assets/Materials/Mat_Enemy3.mat", new Color(1.0f, 0.58f, 0.12f), 0.35f, 0.7f);
-        Material matEnemy4Core = CreateLitMaterial("Assets/Materials/Mat_Enemy4Core.mat", new Color(0.95f, 0.15f, 0.45f), 0.45f, 0.75f);
-        Material matEnemy4Shield = CreateLitMaterial("Assets/Materials/Mat_Enemy4Shield.mat", new Color(0.25f, 0.85f, 0.95f), 0.3f, 0.8f);
+        // Load official textbook weapon models
+        GameObject modelBlaster = AssetDatabase.LoadAssetAtPath<GameObject>($"{PB_ROOT}/Models/weapon_Blaster.fbx");
+        GameObject modelSpread = AssetDatabase.LoadAssetAtPath<GameObject>($"{PB_ROOT}/Models/weapon_SpreadShot.fbx");
+        GameObject modelPhaser = AssetDatabase.LoadAssetAtPath<GameObject>($"{PB_ROOT}/Models/weapon_Phaser.fbx");
 
-        // Create Prefabs
+        // Create Prefabs using official textbook 3D ship models
         GameObject prefabProjHero = CreateProjectileHeroPrefab(matProjHero);
         GameObject prefabPowerUp = CreatePowerUpPrefab(matPowerUp);
-        GameObject prefabEnemy0 = CreateEnemy0Prefab(matEnemy0);
-        GameObject prefabEnemy1 = CreateEnemy1Prefab(matEnemy1);
-        GameObject prefabEnemy2 = CreateEnemy2Prefab(matEnemy2);
-        GameObject prefabEnemy3 = CreateEnemy3Prefab(matEnemy3);
-        GameObject prefabEnemy4 = CreateEnemy4Prefab(matEnemy4Core, matEnemy4Shield);
+        GameObject prefabEnemy0 = CreateEnemy0Prefab();
+        GameObject prefabEnemy1 = CreateEnemy1Prefab();
+        GameObject prefabEnemy2 = CreateEnemy2Prefab();
+        GameObject prefabEnemy3 = CreateEnemy3Prefab();
+        GameObject prefabEnemy4 = CreateEnemy4Prefab();
 
         // Build _Scene_0
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -107,6 +119,7 @@ public static class SpaceSHMUPSceneBuilder
                 type = eWeaponType.blaster,
                 letter = "B",
                 powerUpColor = new Color(0.25f, 0.85f, 1f),
+                weaponModelPrefab = modelBlaster,
                 projectilePrefab = prefabProjHero,
                 projectileColor = new Color(1f, 0.95f, 0.3f),
                 damageOnHit = 1f,
@@ -118,6 +131,7 @@ public static class SpaceSHMUPSceneBuilder
                 type = eWeaponType.spread,
                 letter = "S",
                 powerUpColor = new Color(0.35f, 1f, 0.45f),
+                weaponModelPrefab = modelSpread,
                 projectilePrefab = prefabProjHero,
                 projectileColor = new Color(0.35f, 1f, 0.55f),
                 damageOnHit = 1f,
@@ -129,6 +143,7 @@ public static class SpaceSHMUPSceneBuilder
                 type = eWeaponType.phaser,
                 letter = "P",
                 powerUpColor = new Color(0.95f, 0.35f, 1f),
+                weaponModelPrefab = modelPhaser,
                 projectilePrefab = prefabProjHero,
                 projectileColor = new Color(1f, 0.45f, 1f),
                 damageOnHit = 1.5f,
@@ -154,18 +169,18 @@ public static class SpaceSHMUPSceneBuilder
             eWeaponType.phaser,  eWeaponType.shield
         };
 
-        // Directional Light
+        // Directional Light (illuminates 3D ship models cleanly)
         GameObject lightGO = new GameObject("Directional Light");
         Light light = lightGO.AddComponent<Light>();
         light.type = LightType.Directional;
         light.color = Color.white;
-        light.intensity = 1.35f;
+        light.intensity = 1.6f;
         lightGO.transform.rotation = Quaternion.Euler(25f, -20f, 0f);
 
-        // Hero Ship
-        GameObject heroGO = CreateHeroInScene(matHero, matHeroCockpit, matHeroWing, matShield, matCollar, prefabProjHero);
+        // Hero Ship (using official heroShip.fbx)
+        GameObject heroGO = CreateHeroInScene(matShield, matCollar, prefabProjHero);
 
-        // Parallax Starfield
+        // Parallax Starfield (using official Space.png)
         CreateParallaxStarfield(heroGO.transform, matStarfield);
 
         // HUD Canvas
@@ -189,7 +204,54 @@ public static class SpaceSHMUPSceneBuilder
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("SpaceSHMUPSceneBuilder: Successfully built _Scene_0, prefabs, materials, layers, and HUD!");
+        Debug.Log("SpaceSHMUPSceneBuilder: Successfully built _Scene_0 with official textbook 3D models and URP materials!");
+    }
+
+    private static void UpgradePeterBurroughsMaterialsToURP()
+    {
+        Shader urpLit = FindURPShader(false);
+        string matDir = $"{PB_ROOT}/Materials";
+        if (!AssetDatabase.IsValidFolder(matDir)) return;
+
+        string[] matGuids = AssetDatabase.FindAssets("t:Material", new[] { matDir });
+        foreach (string guid in matGuids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) continue;
+
+            Texture mainTex = null;
+            if (mat.HasProperty("_MainTex")) mainTex = mat.GetTexture("_MainTex");
+            if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
+
+            // Fallback: match texture by filename if material lost reference
+            if (mainTex == null)
+            {
+                string matName = Path.GetFileNameWithoutExtension(path);
+                string texPath = $"{PB_ROOT}/Textures/{matName}_Color.png";
+                mainTex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            }
+
+            Color baseCol = Color.white;
+            if (mat.HasProperty("_Color")) baseCol = mat.GetColor("_Color");
+            else if (mat.HasProperty("_BaseColor")) baseCol = mat.GetColor("_BaseColor");
+
+            mat.shader = urpLit;
+            if (mainTex != null && mat.HasProperty("_BaseMap"))
+            {
+                mat.SetTexture("_BaseMap", mainTex);
+            }
+            if (mat.HasProperty("_BaseColor"))
+            {
+                mat.SetColor("_BaseColor", baseCol);
+            }
+            if (mat.HasProperty("_Smoothness"))
+            {
+                mat.SetFloat("_Smoothness", 0.55f);
+            }
+            EditorUtility.SetDirty(mat);
+        }
+        AssetDatabase.SaveAssets();
     }
 
     private static void EnsureFolders()
@@ -228,7 +290,6 @@ public static class SpaceSHMUPSceneBuilder
             }
         }
 
-        // Enable only the textbook interactions (Ch. 31 & 32)
         Physics.IgnoreLayerCollision(LAYER_HERO, LAYER_ENEMY, false);
         Physics.IgnoreLayerCollision(LAYER_HERO, LAYER_PROJ_ENEMY, false);
         Physics.IgnoreLayerCollision(LAYER_HERO, LAYER_POWERUP, false);
@@ -286,8 +347,8 @@ public static class SpaceSHMUPSceneBuilder
     private static Material CreateTransparentUnlitMaterial(string assetPath, Color color, Texture2D tex)
     {
         Material mat = new Material(FindURPShader(true));
-        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // Transparent
-        if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);     // Alpha
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+        if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
         if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
         if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
@@ -321,8 +382,6 @@ public static class SpaceSHMUPSceneBuilder
         int h = 128;
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         Color[] pixels = new Color[w * h];
-
-        // 5 horizontal cells (0..4 shield levels)
         int cellW = w / 5;
         for (int y = 0; y < h; y++)
         {
@@ -332,32 +391,20 @@ public static class SpaceSHMUPSceneBuilder
                 float u = ((x % cellW) / (float)cellW) * 2f - 1f;
                 float v = (y / (float)h) * 2f - 1f;
                 float dist = Mathf.Sqrt(u * u + v * v);
-
                 float alpha = 0f;
                 if (cell > 0 && dist <= 0.95f)
                 {
-                    // Concentric energy rings corresponding to shield level (1..4)
-                    float ringFreq = cell * 3.5f;
-                    float ring = Mathf.Abs(Mathf.Sin(dist * Mathf.PI * ringFreq));
+                    float ring = Mathf.Abs(Mathf.Sin(dist * Mathf.PI * cell * 3.5f));
                     float edge = Mathf.Clamp01((dist - 0.55f) * 2.2f);
                     alpha = Mathf.Clamp01(edge * 0.7f + (1f - ring) * 0.25f) * (0.4f + 0.15f * cell);
                 }
-
                 pixels[y * w + x] = new Color(1f, 1f, 1f, alpha);
             }
         }
         tex.SetPixels(pixels);
         tex.Apply();
-
         File.WriteAllBytes(assetPath, tex.EncodeToPNG());
         AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
-        TextureImporter ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
-        if (ti != null)
-        {
-            ti.alphaIsTransparency = true;
-            ti.wrapMode = TextureWrapMode.Repeat;
-            ti.SaveAndReimport();
-        }
         return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
     }
 
@@ -368,48 +415,84 @@ public static class SpaceSHMUPSceneBuilder
         Color[] pixels = new Color[size * size];
         Color bg = new Color(0.015f, 0.02f, 0.05f, 1f);
         for (int i = 0; i < pixels.Length; i++) pixels[i] = bg;
-
         System.Random rng = new System.Random(216);
         for (int i = 0; i < 420; i++)
         {
             int sx = rng.Next(0, size);
             int sy = rng.Next(0, size);
-            float brightness = 0.45f + (float)rng.NextDouble() * 0.55f;
-            Color starCol = new Color(brightness * 0.9f, brightness * 0.95f, brightness, 1f);
-            int r = (rng.NextDouble() > 0.85) ? 2 : 1;
-
-            for (int dy = -r; dy <= r; dy++)
-            {
-                for (int dx = -r; dx <= r; dx++)
-                {
-                    if (dx * dx + dy * dy <= r * r)
-                    {
-                        int px = (sx + dx + size) % size;
-                        int py = (sy + dy + size) % size;
-                        pixels[py * size + px] = starCol;
-                    }
-                }
-            }
+            float b = 0.45f + (float)rng.NextDouble() * 0.55f;
+            pixels[sy * size + sx] = new Color(b * 0.9f, b * 0.95f, b, 1f);
         }
-
         tex.SetPixels(pixels);
         tex.Apply();
         File.WriteAllBytes(assetPath, tex.EncodeToPNG());
         AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
-        TextureImporter ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
-        if (ti != null)
-        {
-            ti.wrapMode = TextureWrapMode.Repeat;
-            ti.SaveAndReimport();
-        }
         return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+    }
+
+    private static GameObject AttachModelWithCollider(GameObject root, string modelAssetPath, Vector3 localRotEuler, float scale, bool addBoxCollider)
+    {
+        GameObject modelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(modelAssetPath);
+        if (modelPrefab == null)
+        {
+            Debug.LogWarning("Missing model asset: " + modelAssetPath);
+            GameObject fallback = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fallback.transform.SetParent(root.transform, false);
+            return fallback;
+        }
+
+        GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(modelPrefab);
+        inst.transform.SetParent(root.transform, false);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = Quaternion.Euler(localRotEuler);
+        inst.transform.localScale = Vector3.one * scale;
+
+        // Remove any colliders inside the imported FBX so we control collisions cleanly
+        foreach (Collider c in inst.GetComponentsInChildren<Collider>())
+        {
+            Object.DestroyImmediate(c);
+        }
+
+        if (addBoxCollider)
+        {
+            Bounds combined = new Bounds(root.transform.position, Vector3.zero);
+            bool hasBounds = false;
+            foreach (Renderer r in inst.GetComponentsInChildren<Renderer>())
+            {
+                if (!hasBounds)
+                {
+                    combined = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combined.Encapsulate(r.bounds);
+                }
+            }
+            BoxCollider bc = root.AddComponent<BoxCollider>();
+            if (hasBounds)
+            {
+                bc.center = root.transform.InverseTransformPoint(combined.center);
+                bc.size = new Vector3(
+                    Mathf.Max(2f, combined.size.x),
+                    Mathf.Max(2f, combined.size.y),
+                    Mathf.Max(2f, combined.size.z)
+                );
+            }
+            else
+            {
+                bc.size = new Vector3(3f, 3f, 2f);
+            }
+        }
+
+        return inst;
     }
 
     private static GameObject CreateProjectileHeroPrefab(Material mat)
     {
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = "ProjectileHero";
-        go.transform.localScale = new Vector3(0.35f, 1.2f, 0.35f);
+        go.transform.localScale = new Vector3(0.35f, 1.3f, 0.35f);
         go.GetComponent<Renderer>().sharedMaterial = mat;
 
         Rigidbody rb = go.AddComponent<Rigidbody>();
@@ -434,7 +517,7 @@ public static class SpaceSHMUPSceneBuilder
     {
         GameObject go = new GameObject("PowerUp");
         BoxCollider bcCol = go.AddComponent<BoxCollider>();
-        bcCol.size = new Vector3(2f, 2f, 2f);
+        bcCol.size = new Vector3(2.2f, 2.2f, 2.2f);
 
         Rigidbody rb = go.AddComponent<Rigidbody>();
         rb.useGravity = false;
@@ -485,25 +568,12 @@ public static class SpaceSHMUPSceneBuilder
         bc.keepOnScreen = false;
     }
 
-    private static GameObject CreateEnemy0Prefab(Material mat)
+    private static GameObject CreateEnemy0Prefab()
     {
         GameObject go = new GameObject("Enemy_0");
+        AttachModelWithCollider(go, $"{PB_ROOT}/Models/enemy0.fbx", new Vector3(90f, 180f, 0f), 0.015f, true);
 
-        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        body.name = "Body";
-        body.transform.SetParent(go.transform, false);
-        body.transform.localScale = new Vector3(2.4f, 2.4f, 1.2f);
-        body.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        body.GetComponent<Renderer>().sharedMaterial = mat;
-
-        GameObject nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        nose.name = "Nose";
-        nose.transform.SetParent(go.transform, false);
-        nose.transform.localPosition = new Vector3(0f, -1.3f, 0f);
-        nose.transform.localScale = new Vector3(1.1f, 1.1f, 1.0f);
-        nose.GetComponent<Renderer>().sharedMaterial = mat;
-
-        AddEnemyPhysicsAndBounds(go, 2.5f);
+        AddEnemyPhysicsAndBounds(go, 3.0f);
         Enemy e = go.AddComponent<Enemy>();
         e.speed = 10f;
         e.health = 3f;
@@ -517,24 +587,12 @@ public static class SpaceSHMUPSceneBuilder
         return prefab;
     }
 
-    private static GameObject CreateEnemy1Prefab(Material mat)
+    private static GameObject CreateEnemy1Prefab()
     {
         GameObject go = new GameObject("Enemy_1");
+        AttachModelWithCollider(go, $"{PB_ROOT}/Models/enemy1.fbx", new Vector3(90f, 180f, 0f), 0.015f, true);
 
-        GameObject fuselage = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        fuselage.name = "Fuselage";
-        fuselage.transform.SetParent(go.transform, false);
-        fuselage.transform.localScale = new Vector3(1.6f, 3.2f, 1.2f);
-        fuselage.GetComponent<Renderer>().sharedMaterial = mat;
-
-        GameObject wings = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        wings.name = "Wings";
-        wings.transform.SetParent(go.transform, false);
-        wings.transform.localPosition = new Vector3(0f, 0.3f, 0f);
-        wings.transform.localScale = new Vector3(4.2f, 1.1f, 0.8f);
-        wings.GetComponent<Renderer>().sharedMaterial = mat;
-
-        AddEnemyPhysicsAndBounds(go, 2.5f);
+        AddEnemyPhysicsAndBounds(go, 3.2f);
         Enemy_1 e = go.AddComponent<Enemy_1>();
         e.speed = 10f;
         e.health = 4f;
@@ -551,23 +609,12 @@ public static class SpaceSHMUPSceneBuilder
         return prefab;
     }
 
-    private static GameObject CreateEnemy2Prefab(Material mat)
+    private static GameObject CreateEnemy2Prefab()
     {
         GameObject go = new GameObject("Enemy_2");
+        AttachModelWithCollider(go, $"{PB_ROOT}/Models/enemy2.fbx", new Vector3(90f, 180f, 0f), 0.015f, true);
 
-        GameObject core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        core.name = "Core";
-        core.transform.SetParent(go.transform, false);
-        core.transform.localScale = new Vector3(2.8f, 2.8f, 1.6f);
-        core.GetComponent<Renderer>().sharedMaterial = mat;
-
-        GameObject fin = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        fin.name = "Fin";
-        fin.transform.SetParent(go.transform, false);
-        fin.transform.localScale = new Vector3(4.6f, 0.8f, 0.8f);
-        fin.GetComponent<Renderer>().sharedMaterial = mat;
-
-        AddEnemyPhysicsAndBounds(go, 2.8f);
+        AddEnemyPhysicsAndBounds(go, 3.2f);
         Enemy_2 e = go.AddComponent<Enemy_2>();
         e.speed = 10f;
         e.health = 5f;
@@ -583,31 +630,12 @@ public static class SpaceSHMUPSceneBuilder
         return prefab;
     }
 
-    private static GameObject CreateEnemy3Prefab(Material mat)
+    private static GameObject CreateEnemy3Prefab()
     {
         GameObject go = new GameObject("Enemy_3");
+        AttachModelWithCollider(go, $"{PB_ROOT}/Models/enemy3.fbx", new Vector3(90f, 180f, 0f), 0.015f, true);
 
-        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        body.name = "Body";
-        body.transform.SetParent(go.transform, false);
-        body.transform.localScale = new Vector3(2.8f, 1.5f, 1.5f);
-        body.GetComponent<Renderer>().sharedMaterial = mat;
-
-        GameObject podL = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        podL.name = "PodLeft";
-        podL.transform.SetParent(go.transform, false);
-        podL.transform.localPosition = new Vector3(-2.1f, 0f, 0f);
-        podL.transform.localScale = new Vector3(1.1f, 2.4f, 1.0f);
-        podL.GetComponent<Renderer>().sharedMaterial = mat;
-
-        GameObject podR = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        podR.name = "PodRight";
-        podR.transform.SetParent(go.transform, false);
-        podR.transform.localPosition = new Vector3(2.1f, 0f, 0f);
-        podR.transform.localScale = new Vector3(1.1f, 2.4f, 1.0f);
-        podR.GetComponent<Renderer>().sharedMaterial = mat;
-
-        AddEnemyPhysicsAndBounds(go, 3.0f);
+        AddEnemyPhysicsAndBounds(go, 3.5f);
         Enemy_3 e = go.AddComponent<Enemy_3>();
         e.speed = 10f;
         e.health = 6f;
@@ -623,23 +651,35 @@ public static class SpaceSHMUPSceneBuilder
         return prefab;
     }
 
-    private static GameObject CreateEnemy4Prefab(Material matCore, Material matShield)
+    private static GameObject CreateEnemy4Prefab()
     {
         GameObject go = new GameObject("Enemy_4");
+        GameObject modelInst = AttachModelWithCollider(go, $"{PB_ROOT}/Models/enemy4.fbx", new Vector3(90f, 180f, 0f), 0.02f, true);
 
-        // Core hull (root EnemyShield)
-        GameObject hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        hull.name = "Hull";
-        hull.transform.SetParent(go.transform, false);
-        hull.transform.localScale = new Vector3(3.2f, 3.2f, 1.8f);
-        hull.GetComponent<Renderer>().sharedMaterial = matCore;
+        // Add EnemyShield on child mesh sub-parts if Enemy_4 FBX has multiple renderers,
+        // or attach clean shield plates matching Chapter 32's multi-part destructible shield hierarchy
+        MeshRenderer[] renderers = modelInst.GetComponentsInChildren<MeshRenderer>();
+        if (renderers.Length > 1)
+        {
+            foreach (MeshRenderer mr in renderers)
+            {
+                if (mr.gameObject.GetComponent<Collider>() == null)
+                {
+                    mr.gameObject.AddComponent<BoxCollider>();
+                }
+                EnemyShield es = mr.gameObject.AddComponent<EnemyShield>();
+                es.health = 4f;
+            }
+        }
+        else
+        {
+            Material matShieldPart = CreateLitMaterial("Assets/Materials/Mat_Enemy4Shield.mat", new Color(0.25f, 0.85f, 0.95f), 0.3f, 0.8f);
+            CreateEnemy4ShieldPart(go.transform, "Shield_Left", new Vector3(-3.0f, 0f, 0f), new Vector3(1.4f, 2.8f, 1.4f), matShieldPart, 4f);
+            CreateEnemy4ShieldPart(go.transform, "Shield_Right", new Vector3(3.0f, 0f, 0f), new Vector3(1.4f, 2.8f, 1.4f), matShieldPart, 4f);
+            CreateEnemy4ShieldPart(go.transform, "Shield_Front", new Vector3(0f, -2.6f, 0f), new Vector3(3.6f, 1.2f, 1.4f), matShieldPart, 5f);
+        }
 
-        // Outer destructible EnemyShield parts (protecting the root EnemyShield)
-        CreateEnemy4ShieldPart(go.transform, "Shield_Left", new Vector3(-2.5f, 0f, 0f), new Vector3(1.5f, 2.6f, 1.4f), matShield, 4f);
-        CreateEnemy4ShieldPart(go.transform, "Shield_Right", new Vector3(2.5f, 0f, 0f), new Vector3(1.5f, 2.6f, 1.4f), matShield, 4f);
-        CreateEnemy4ShieldPart(go.transform, "Shield_Front", new Vector3(0f, -2.2f, 0f), new Vector3(3.4f, 1.2f, 1.4f), matShield, 5f);
-
-        AddEnemyPhysicsAndBounds(go, 4.0f);
+        AddEnemyPhysicsAndBounds(go, 4.5f);
 
         EnemyShield rootShield = go.AddComponent<EnemyShield>();
         rootShield.health = 6f;
@@ -671,9 +711,6 @@ public static class SpaceSHMUPSceneBuilder
     }
 
     private static GameObject CreateHeroInScene(
-        Material matHero,
-        Material matCockpit,
-        Material matWing,
         Material matShield,
         Material matCollar,
         GameObject prefabProjHero)
@@ -687,7 +724,7 @@ public static class SpaceSHMUPSceneBuilder
 
         SphereCollider triggerCol = heroGO.AddComponent<SphereCollider>();
         triggerCol.isTrigger = true;
-        triggerCol.radius = 2.4f;
+        triggerCol.radius = 2.6f;
 
         BoundsCheck bc = heroGO.AddComponent<BoundsCheck>();
         bc.boundsType = BoundsCheck.eType.inset;
@@ -701,35 +738,14 @@ public static class SpaceSHMUPSceneBuilder
         hero.projectilePrefab = prefabProjHero;
         hero.projectileSpeed = 40f;
 
-        // Visual Ship Hull (classic Space SHMUP silhouette)
-        GameObject fuselage = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        fuselage.name = "Fuselage";
-        fuselage.transform.SetParent(heroGO.transform, false);
-        fuselage.transform.localScale = new Vector3(1.2f, 3.6f, 1.0f);
-        Object.DestroyImmediate(fuselage.GetComponent<Collider>());
-        fuselage.GetComponent<Renderer>().sharedMaterial = matHero;
+        // Official textbook Hero ship 3D model
+        AttachModelWithCollider(heroGO, $"{PB_ROOT}/Models/heroShip.fbx", new Vector3(-90f, 0f, 0f), 0.015f, false);
 
-        GameObject wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        wing.name = "Wing";
-        wing.transform.SetParent(heroGO.transform, false);
-        wing.transform.localPosition = new Vector3(0f, -0.4f, 0f);
-        wing.transform.localScale = new Vector3(4.4f, 1.2f, 0.5f);
-        Object.DestroyImmediate(wing.GetComponent<Collider>());
-        wing.GetComponent<Renderer>().sharedMaterial = matWing;
-
-        GameObject cockpit = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        cockpit.name = "Cockpit";
-        cockpit.transform.SetParent(heroGO.transform, false);
-        cockpit.transform.localPosition = new Vector3(0f, 0.4f, -0.45f);
-        cockpit.transform.localScale = new Vector3(0.9f, 1.5f, 0.7f);
-        Object.DestroyImmediate(cockpit.GetComponent<Collider>());
-        cockpit.GetComponent<Renderer>().sharedMaterial = matCockpit;
-
-        // Shield Sphere
+        // Shield Sphere with official Shields.psd texture
         GameObject shieldGO = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         shieldGO.name = "Shield";
         shieldGO.transform.SetParent(heroGO.transform, false);
-        shieldGO.transform.localScale = new Vector3(6.2f, 6.2f, 6.2f);
+        shieldGO.transform.localScale = new Vector3(7.0f, 7.0f, 7.0f);
         Object.DestroyImmediate(shieldGO.GetComponent<Collider>());
         shieldGO.GetComponent<Renderer>().sharedMaterial = matShield;
         shieldGO.AddComponent<Shield>();
@@ -738,10 +754,10 @@ public static class SpaceSHMUPSceneBuilder
         Vector3[] slotOffsets = new Vector3[]
         {
             new Vector3(0f, 1.8f, 0f),
-            new Vector3(-1.3f, 0.5f, 0f),
-            new Vector3(1.3f, 0.5f, 0f),
-            new Vector3(-2.1f, -0.1f, 0f),
-            new Vector3(2.1f, -0.1f, 0f)
+            new Vector3(-1.4f, 0.5f, 0f),
+            new Vector3(1.4f, 0.5f, 0f),
+            new Vector3(-2.3f, -0.2f, 0f),
+            new Vector3(2.3f, -0.2f, 0f)
         };
 
         Weapon[] weapons = new Weapon[slotOffsets.Length];
@@ -754,13 +770,13 @@ public static class SpaceSHMUPSceneBuilder
             GameObject collar = GameObject.CreatePrimitive(PrimitiveType.Cube);
             collar.name = "Collar";
             collar.transform.SetParent(wGO.transform, false);
-            collar.transform.localScale = new Vector3(0.45f, 0.7f, 0.45f);
+            collar.transform.localScale = new Vector3(0.4f, 0.6f, 0.4f);
             Object.DestroyImmediate(collar.GetComponent<Collider>());
             collar.GetComponent<Renderer>().sharedMaterial = matCollar;
 
             GameObject shotPt = new GameObject("ShotPoint");
             shotPt.transform.SetParent(wGO.transform, false);
-            shotPt.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+            shotPt.transform.localPosition = new Vector3(0f, 0.8f, 0f);
 
             weapons[i] = wGO.AddComponent<Weapon>();
         }
@@ -806,25 +822,21 @@ public static class SpaceSHMUPSceneBuilder
 
         Font builtinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        // Top-left Score & High Score
         Text scoreText = CreateUIText(canvasGO.transform, "ScoreText", builtinFont, 28, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -20f), new Vector2(400f, 90f),
             new Color(0.95f, 0.98f, 1f));
         scoreText.text = "SCORE: 0\nHIGH:  0";
 
-        // Top-right Shield & Weapon
         Text statusText = CreateUIText(canvasGO.transform, "StatusText", builtinFont, 26, TextAnchor.UpperRight,
             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -20f), new Vector2(460f, 90f),
             new Color(0.55f, 0.9f, 1f));
         statusText.text = "SHIELD: [■□□□] (1/4)\nWEAPON: BLASTER x1";
 
-        // Bottom Controls hint
         Text hintText = CreateUIText(canvasGO.transform, "ControlsHint", builtinFont, 20, TextAnchor.LowerCenter,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(880f, 40f),
             new Color(0.75f, 0.8f, 0.9f, 0.8f));
         hintText.text = "WASD / Arrows: Move   |   Space / Left Click: Fire   |   R: Restart   |   Esc: Quit";
 
-        // Center Game Over label
         Text gameOverText = CreateUIText(canvasGO.transform, "GameOverText", builtinFont, 56, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 160f),
             new Color(1f, 0.3f, 0.3f));
